@@ -6,25 +6,43 @@
   <title>Medicine Label Helper</title>
   <link rel="stylesheet" href="styles.css">
   <script type="importmap">
-  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js" } }
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.module.js" } }
   </script>
 </head>
 <body>
   <header>
     <h1>💊 Medicine Label Helper</h1>
-    <p>Your medicine cabinet. Drag to rotate, scroll to zoom, click a bottle for details.</p>
+    <p>Scan a medicine label to add it to your cabinet. Drag to rotate, scroll to zoom, click a bottle for details.</p>
   </header>
 
+  <section id="controls">
+    <select id="lang" aria-label="Explanation language">
+      <option value="en">English</option>
+      <option value="ur">اردو</option>
+    </select>
+    <button id="scan">📷 Scan a label</button>
+    <button id="clear">Clear cabinet</button>
+    <input id="file" type="file" accept="image/jpeg,image/png" hidden>
+    <p id="status"></p>
+  </section>
+
   <div id="scene"></div>
+
+  <div id="loading" class="hidden">
+    <div class="spinner"></div>
+    <p>Reading the label… this takes a few seconds</p>
+  </div>
 
   <aside id="panel" class="hidden">
     <button id="close" aria-label="Close">✕</button>
     <h2 id="p-name"></h2>
     <p><b>Expiry:</b> <span id="p-expiry"></span></p>
     <p><b>Status:</b> <span id="p-status"></span></p>
-    <p><b>Dosage:</b> <span id="p-dosage"></span></p>
-    <p id="p-warnings"></p>
-    <p class="note">Informational only. Confirm with a pharmacist or doctor.</p>
+    <p><b>Plain explanation:</b></p>
+    <p id="p-explanation"></p>
+    <p><b>Printed on the label:</b></p>
+    <pre id="p-printed" class="printed"></pre>
+    <p class="note">Informational only. Confirm with a pharmacist or doctor before taking any medicine.</p>
   </aside>
 
   <script type="module" src="app.js"></script>
