@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Medicine Label Helper</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header>
+    <h1>💊 Medicine Label Helper</h1>
+    <p>Your medicine cabinet. Drag to rotate, scroll to zoom, click a bottle for details.</p>
+  </header>
+
+  <div id="scene"></div>
+
+  <aside id="panel" class="hidden">
+    <button id="close" aria-label="Close">✕</button>
+    <h2 id="p-name"></h2>
+    <p><b>Expiry:</b> <span id="p-expiry"></span></p>
+    <p><b>Status:</b> <span id="p-status"></span></p>
+    <p><b>Dosage:</b> <span id="p-dosage"></span></p>
+    <p id="p-warnings"></p>
+    <p class="note">Informational only. Confirm with a pharmacist or doctor.</p>
+  </aside>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
