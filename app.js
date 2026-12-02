@@ -434,7 +434,7 @@ fileInput.addEventListener("change", async () => {
   setLoading(true);
   try {
     const image = await shrinkImage(file);
-    const res = await fetch("/.netlify/functions/analyze", {
+    const res = await fetch("/api/analyze", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image, lang: document.getElementById("lang").value }),
