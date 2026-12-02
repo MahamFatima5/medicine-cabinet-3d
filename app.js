@@ -2,125 +2,192 @@ import * as THREE from "three";
 import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/jsm/controls/OrbitControls.js";
 
 // ---------- Settings ----------
-const STORAGE_KEY = "medicineCabinet";
-const SHELF_TOP = 0.1;   // height of the shelf's top surface
-const SPACING = 1.8;     // distance between bottles
-const STATUS_COLORS = {
-  Safe: "#2e7d32",
-  "Expiring soon": "#f9a825",
-  Expired: "#c62828",
-  Unreadable: "#757575",
-  Unknown: "#757575",
-};
+const STORAGE_KEY = "medicineCabinet3D";
+const ROWS = 4;
+const COLS = 5;
+const PER_CABINET = ROWS * COLS;          // 20 boxes per cabinet
+const TOTAL = PER_CABINET * 2;            // 40 boxes in both cabinets
 
-// Shown the first time someone visits, so the cabinet is never empty.
-const demoMedicines = [
-  {
-    medicine: "Paracetamol 500 mg",
-    expiry: "03/2027",
-    status: "Safe",
+const SLOT_W = 1.9;                       // width of one box
+const SLOT_H = 1.8;                       // height of one box
+const SLOT_D = 1.5;                       // depth of one box
+const PITCH_X = 2.15;                     // distance between box centres
+const PITCH_Y = 2.1;                      // distance between shelves
+const SHELF_T = 0.2;                      // shelf thickness
+const CAB_W = COLS * PITCH_X - 0.25;      // cabinet width
+const CAB_H = 4 * PITCH_Y + SHELF_T;      // cabinet height
+const CAB_X = [-6.4, 6.4];                // left and right cabinet centres
+const BOTTLE_SCALE = 0.55;
+const SIDE_PANEL = 220;                   // space reserved for the controls on the left
+
+const STATUS_TEXT = { Safe: "Safe", "Expiring soon": "Soon", Expired: "Expired", Unreadable: "Unclear", Unknown: "Unknown" };
+const STATUS_COLOR = { Safe: "#2e7d32", "Expiring soon": "#e65100", Expired: "#d32f2f", Unreadable: "#757575", Unknown: "#757575" };
+
+// Fill order: left cabinet first. Shelf 1 (top) fills from the right, shelf 2 from the left, and so on.
+const FILL_ORDER = [];
+for (let cab = 0; cab < 2; cab++) {
+  for (let row = 0; row < ROWS; row++) {
+    const cols = row % 2 === 0 ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4];
+    cols.forEach((col) => FILL_ORDER.push(cab * PER_CABINET + row * COLS + col));
+  }
+}
+
+// Shown on the first visit so the cabinet is never empty.
+const DEMO = [
+  { medicine: "Paracetamol 500 mg", expiry: "03/2027", status: "Safe",
     explanation: "Take 1 to 2 tablets every 4 to 6 hours. Do not take more than 8 tablets in one day.",
-    printed: "PARACETAMOL 500 mg\nTABLETS\nBatch No: PT2291  Exp: 03/2027",
-  },
-  {
-    medicine: "Amoxicillin 250 mg",
-    expiry: "08/2020",
-    status: "Expired",
-    explanation: "Take 1 capsule three times a day after food, for five days. Keep it in a cool, dry place.",
-    printed: "AMOXICILLIN 250 mg\nCAPSULES\nBatch No: A64410  Exp: 08/2020",
-  },
+    printed: "PARACETAMOL 500 mg\nTABLETS\nBatch No: PT2291  Exp: 03/2027" },
+  { medicine: "Amoxicillin 250 mg", expiry: "08/2020", status: "Expired",
+    explanation: "Take 1 capsule three times a day after food, for five days.",
+    printed: "AMOXICILLIN 250 mg\nCAPSULES\nBatch No: A64410  Exp: 08/2020" },
+  { medicine: "Cough syrup", expiry: "09/2026", status: "Expiring soon",
+    explanation: "Take 5 ml three times a day. Shake well before use.",
+    printed: "COUGH SYRUP\nBatch No: CS118  Exp: 09/2026" },
+  { medicine: "Ibuprofen 400 mg", expiry: "12/2027", status: "Safe",
+    explanation: "Take 1 tablet with food when needed. Do not take more than 3 tablets in 24 hours.",
+    printed: "IBUPROFEN 400 mg\nTABLETS\nBatch No: IB770  Exp: 12/2027" },
 ];
+
+// ---------- State ----------
+const slots = new Array(TOTAL).fill(null);   // bottle group in each box, or null
+const plates = new Array(TOTAL).fill(null);  // name plate mesh in each box
+
+// Position helpers: box i sits in cabinet floor(i / 20), row floor((i % 20) / 5), column i % 5
+function slotBottomY(i) {
+  const row = Math.floor((i % PER_CABINET) / COLS);
+  return (ROWS - 1 - row) * PITCH_Y + SHELF_T; // row 0 is the top shelf
+}
+function slotX(i) {
+  const cab = Math.floor(i / PER_CABINET);
+  const col = i % COLS;
+  return CAB_X[cab] - CAB_W / 2 + 0.95 + col * PITCH_X;
+}
 
 // ---------- Scene ----------
 const holder = document.getElementById("scene");
+holder.style.left = innerWidth > 800 ? SIDE_PANEL + "px" : "0px";
+
 const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xeaf6f2); // background colour (change here)
 
-const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 100);
-camera.position.set(0, 2.6, 10);
+const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+camera.position.set(0, 4.4, 27);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
 holder.appendChild(renderer.domElement);
+
+function resize() {
+  const w = holder.clientWidth;
+  const h = holder.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
-controls.target.set(0, 1.5, 0);
-controls.minDistance = 5;
-controls.maxDistance = 16;
-controls.maxPolarAngle = Math.PI / 2.1; // stop the camera going under the floor
+controls.enablePan = false;
+controls.target.set(0, 4.4, 0);
+controls.minDistance = 14;
+controls.maxDistance = 40;
+controls.minPolarAngle = Math.PI * 0.35;
+controls.maxPolarAngle = Math.PI * 0.62;
+controls.minAzimuthAngle = -0.6;   // limits the rotation so the cabinets stay in view
+controls.maxAzimuthAngle = 0.6;
 
-// Lights and shadows
-scene.add(new THREE.HemisphereLight(0xfff3e0, 0x3e2723, 0.9));
-const sun = new THREE.DirectionalLight(0xffffff, 1.1);
-sun.position.set(4, 9, 7);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -2 });
-sun.shadow.camera.updateProjectionMatrix();
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb2dfdb, 1.1));
+const sun = new THREE.DirectionalLight(0xffffff, 0.7);
+sun.position.set(5, 14, 12);
 scene.add(sun);
 
-// Floor and back wall
-const floor = new THREE.Mesh(
-  new THREE.PlaneGeometry(60, 60),
-  new THREE.MeshStandardMaterial({ color: 0x2a1d17, roughness: 1 })
-);
-floor.rotation.x = -Math.PI / 2;
-floor.position.y = -0.1;
-floor.receiveShadow = true;
-scene.add(floor);
+// ---------- Materials ----------
+const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+const tealMat = new THREE.MeshStandardMaterial({ color: 0x14a085, roughness: 0.35 });
+const slotMat = new THREE.MeshStandardMaterial({ color: 0xe9f0ee, roughness: 0.6 });
 
-const wall = new THREE.Mesh(
-  new THREE.PlaneGeometry(60, 30),
-  new THREE.MeshStandardMaterial({ color: 0x4a3428, roughness: 1 })
-);
-wall.position.set(0, 8, -3);
-wall.receiveShadow = true;
-scene.add(wall);
+function addBox(parent, w, h, d, x, y, z, mat) {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
 
-// Procedural wood grain, so no image files are needed
-function makeWoodTexture() {
+// ---------- Name plates (text on the box) ----------
+// Splits a long name into two lines, keeping the first line short
+function splitLines(text) {
+  const words = String(text).split(" ");
+  let first = words[0];
+  let i = 1;
+  while (i < words.length && (first + " " + words[i]).length <= 16) {
+    first += " " + words[i];
+    i++;
+  }
+  return i < words.length ? [first, words.slice(i).join(" ")] : [first];
+}
+
+function nameTexture(text, muted) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
-  canvas.height = 512;
+  canvas.height = 110;
   const g = canvas.getContext("2d");
-  g.fillStyle = "#8d6e63";
-  g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 40; i++) {
-    const y = Math.random() * 512;
-    g.strokeStyle = `rgba(40, 20, 10, ${0.05 + Math.random() * 0.12})`;
-    g.lineWidth = 1 + Math.random() * 3;
-    g.beginPath();
-    g.moveTo(0, y);
-    g.bezierCurveTo(128, y + Math.random() * 20 - 10, 384, y + Math.random() * 20 - 10, 512, y);
-    g.stroke();
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, 512, 110);
+  g.fillStyle = muted ? "#90a4ae" : "#1b3b36";
+  g.font = "bold 40px Arial";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const lines = splitLines(text);
+  lines.forEach((line, n) => {
+    g.fillText(line, 256, 55 + (n - (lines.length - 1) / 2) * 46);
+  });
+  return new THREE.CanvasTexture(canvas);
+}
+
+function plateSet(i, text, muted) {
+  const plate = plates[i];
+  if (!plate) return;
+  plate.material.map.dispose();
+  plate.material.map = nameTexture(text, muted);
+  plate.material.needsUpdate = true;
+}
+
+// ---------- Cabinets ----------
+function buildCabinets() {
+  CAB_X.forEach((cx) => {
+    addBox(scene, CAB_W + 0.6, CAB_H + 0.3, 0.2, cx, CAB_H / 2, -1.0, whiteMat);              // back
+    addBox(scene, 0.3, CAB_H + 0.3, SLOT_D + 0.6, cx - CAB_W / 2 - 0.15, CAB_H / 2, 0, whiteMat); // left side
+    addBox(scene, 0.3, CAB_H + 0.3, SLOT_D + 0.6, cx + CAB_W / 2 + 0.15, CAB_H / 2, 0, whiteMat); // right side
+    addBox(scene, CAB_W + 0.6, 0.3, SLOT_D + 0.6, cx, CAB_H + 0.15, 0, whiteMat);            // top
+    for (let k = 0; k <= ROWS; k++) {
+      addBox(scene, CAB_W + 0.3, SHELF_T, SLOT_D + 0.2, cx, k * PITCH_Y + SHELF_T / 2, 0, tealMat); // shelves
+    }
+  });
+
+  for (let i = 0; i < TOTAL; i++) {
+    const x = slotX(i);
+    const bottom = slotBottomY(i);
+
+    // Back wall and side walls of the box
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W, SLOT_H), slotMat);
+    back.position.set(x, bottom + SLOT_H / 2, -0.75);
+    scene.add(back);
+    addBox(scene, 0.06, SLOT_H, SLOT_D, x - SLOT_W / 2, bottom + SLOT_H / 2, 0, slotMat);
+    addBox(scene, 0.06, SLOT_H, SLOT_D, x + SLOT_W / 2, bottom + SLOT_H / 2, 0, slotMat);
+
+    // Name plate on the front of the box
+    const plate = new THREE.Mesh(
+      new THREE.PlaneGeometry(SLOT_W - 0.2, 0.42),
+      new THREE.MeshBasicMaterial({ map: nameTexture("Empty", true) })
+    );
+    plate.position.set(x, bottom + SLOT_H - 0.25, 0.76);
+    scene.add(plate);
+    plates[i] = plate;
   }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  return texture;
 }
-
-// Wooden cabinet: bottom shelf, back, two sides, top
-const woodMat = new THREE.MeshStandardMaterial({ map: makeWoodTexture(), roughness: 0.75 });
-const cabinet = new THREE.Group();
-
-function addBoard(w, h, d, x, y, z) {
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), woodMat);
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  cabinet.add(mesh);
-}
-addBoard(12, 0.2, 2.6, 0, 0, 0);        // bottom shelf, top surface at 0.1
-addBoard(12, 4.6, 0.2, 0, 2.3, -1.2);   // back panel
-addBoard(0.3, 4.6, 2.6, -5.85, 2.3, 0); // left side
-addBoard(0.3, 4.6, 2.6, 5.85, 2.3, 0);  // right side
-addBoard(12.6, 0.3, 2.8, 0, 4.6, 0);    // top
-scene.add(cabinet);
 
 // ---------- Bottles ----------
-// The bottle shape is drawn from a profile (a spinning outline), shared by all bottles
 const bottleGeo = new THREE.LatheGeometry(
   [
     new THREE.Vector2(0, 0),
@@ -133,69 +200,38 @@ const bottleGeo = new THREE.LatheGeometry(
   ],
   48
 );
-const glassMat = new THREE.MeshStandardMaterial({ color: 0xb5651d, roughness: 0.15, transparent: true, opacity: 0.9 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0xb5651d, roughness: 0.15, transparent: true, opacity: 0.92 });
 const capMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 });
 const capGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.35, 32);
-const labelGeo = new THREE.PlaneGeometry(0.9, 0.74);
+const labelGeo = new THREE.PlaneGeometry(0.9, 0.6);
 
-// Draws the label: a coloured top bar, the medicine name, expiry and status
-function makeLabelTexture(med) {
+// White label with a coloured bar and the status word
+function statusTexture(status) {
   const canvas = document.createElement("canvas");
-  canvas.width = 512;
-  canvas.height = 420;
+  canvas.width = 256;
+  canvas.height = 170;
   const g = canvas.getContext("2d");
-  const color = STATUS_COLORS[med.status] || STATUS_COLORS.Unknown;
-
-  g.fillStyle = "#fbfaf5";
-  g.fillRect(0, 0, 512, 420);
+  const color = STATUS_COLOR[status] || STATUS_COLOR.Unknown;
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, 256, 170);
   g.fillStyle = color;
-  g.fillRect(0, 0, 512, 64);
-
-  g.fillStyle = "#222";
+  g.fillRect(0, 0, 256, 34);
+  g.font = "bold 58px Arial";
   g.textAlign = "center";
-  g.font = "bold 40px Arial";
-  wrapText(g, med.medicine, 256, 140, 460, 46);
-
-  g.font = "32px Arial";
-  g.fillText(`Exp: ${med.expiry || "not found"}`, 256, 318);
-
-  g.font = "bold 30px Arial";
-  g.fillStyle = color;
-  g.fillText(med.status || "Unknown", 256, 372);
-
+  g.textBaseline = "middle";
+  g.fillText(STATUS_TEXT[status] || "Unknown", 128, 112);
   return new THREE.CanvasTexture(canvas);
 }
 
-// Splits long names over several lines so they fit on the label
-function wrapText(g, text, x, y, maxWidth, lineHeight) {
-  const words = String(text).split(" ");
-  let line = "";
-  for (const word of words) {
-    const test = line ? `${line} ${word}` : word;
-    if (g.measureText(test).width > maxWidth && line) {
-      g.fillText(line, x, y);
-      line = word;
-      y += lineHeight;
-    } else {
-      line = test;
-    }
-  }
-  g.fillText(line, x, y);
-}
-
-const bottles = [];
-
-function makeBottle(med, animateIn) {
+function makeBottle(med, i, animateIn) {
+  const bottom = slotBottomY(i);
   const group = new THREE.Group();
 
   const body = new THREE.Mesh(bottleGeo, glassMat);
   const cap = new THREE.Mesh(capGeo, capMat);
   cap.position.y = 1.92;
-  body.castShadow = true;
-  cap.castShadow = true;
 
-  // Label on the front, and a copy on the back so it reads from any angle
-  const labelMat = new THREE.MeshStandardMaterial({ map: makeLabelTexture(med), roughness: 0.6 });
+  const labelMat = new THREE.MeshStandardMaterial({ map: statusTexture(med.status), roughness: 0.6 });
   const front = new THREE.Mesh(labelGeo, labelMat);
   front.position.set(0, 0.6, 0.505);
   const back = front.clone();
@@ -203,49 +239,112 @@ function makeBottle(med, animateIn) {
   back.rotation.y = Math.PI;
 
   group.add(body, cap, front, back);
-  group.userData = { ...med, dropping: animateIn };
-  group.position.y = animateIn ? 6 : SHELF_TOP; // new bottles start high and drop down
+  group.scale.setScalar(BOTTLE_SCALE);
+  group.position.set(slotX(i), animateIn ? bottom + 8 : bottom, 0);
+  group.userData = { ...med, slot: i, targetY: bottom, dropping: animateIn };
   scene.add(group);
-  bottles.push(group);
-  arrange();
+  slots[i] = group;
+  plateSet(i, med.medicine, false);
   return group;
 }
 
-// Spread the bottles evenly along the shelf
-function arrange() {
-  bottles.forEach((b, i) => {
-    b.position.x = (i - (bottles.length - 1) / 2) * SPACING;
-  });
+function removeBottle(i) {
+  if (slots[i]) scene.remove(slots[i]);
+  slots[i] = null;
+  plateSet(i, "Empty", true);
 }
 
-function clearBottles() {
-  bottles.forEach((b) => scene.remove(b));
-  bottles.length = 0;
+function clearAll() {
+  for (let i = 0; i < TOTAL; i++) removeBottle(i);
+}
+
+function bottleList() {
+  return slots.filter(Boolean);
+}
+
+function nextFreeSlot() {
+  return FILL_ORDER.find((i) => !slots[i]) ?? -1;
+}
+
+function updateCount() {
+  document.getElementById("count").textContent = `${bottleList().length} of ${TOTAL} places used`;
 }
 
 function saveCabinet() {
-  const data = bottles.map((b) => ({
-    medicine: b.userData.medicine,
-    expiry: b.userData.expiry,
-    status: b.userData.status,
-    explanation: b.userData.explanation,
-    printed: b.userData.printed,
-  }));
+  const data = bottleList().map((b) => {
+    const { medicine, expiry, status, explanation, printed, slot } = b.userData;
+    return { medicine, expiry, status, explanation, printed, slot };
+  });
   localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  updateCount();
 }
 
 function loadCabinet() {
-  clearBottles();
+  clearAll();
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-  (saved ?? demoMedicines).forEach((med) => makeBottle(med, false));
+  const list = saved ?? DEMO.map((med, n) => ({ ...med, slot: FILL_ORDER[n] }));
+  list.forEach((med) => {
+    const wanted = Number.isInteger(med.slot) && med.slot >= 0 && med.slot < TOTAL && !slots[med.slot];
+    const i = wanted ? med.slot : nextFreeSlot();
+    if (i !== -1) makeBottle(med, i, false);
+  });
+  updateCount();
 }
 
 function addMedicine(med) {
-  makeBottle(med, true);
+  const i = nextFreeSlot();
+  if (i === -1) return false;
+  makeBottle(med, i, true);
   saveCabinet();
+  return true;
 }
 
-// ---------- Details panel ----------
+// ---------- Floating background (capsules and rings) ----------
+const decorations = [];
+
+function makeCapsule(topColor, x, y, z, rot) {
+  const group = new THREE.Group();
+  const top = new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.3 });
+  const bottomMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+  const r = 0.4;
+  const half = 0.7;
+
+  const topBody = new THREE.Mesh(new THREE.CylinderGeometry(r, r, half, 32), top);
+  topBody.position.y = half / 2;
+  const topCap = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), top);
+  topCap.position.y = half;
+  const bottomBody = new THREE.Mesh(new THREE.CylinderGeometry(r, r, half, 32), bottomMat);
+  bottomBody.position.y = -half / 2;
+  const bottomCap = new THREE.Mesh(new THREE.SphereGeometry(r, 32, 16, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), bottomMat);
+  bottomCap.position.y = -half;
+
+  group.add(topBody, topCap, bottomBody, bottomCap);
+  group.position.set(x, y, z);
+  group.rotation.set(rot[0], rot[1], rot[2]);
+  scene.add(group);
+  decorations.push({ obj: group, baseY: y, phase: x, spin: [0.002, 0.003] });
+}
+
+function makeRing(color, x, y, z) {
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.6, 0.07, 16, 48),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85 })
+  );
+  ring.position.set(x, y, z);
+  scene.add(ring);
+  decorations.push({ obj: ring, baseY: y, phase: x * 0.7, spin: [0.004, 0.006] });
+}
+
+makeCapsule(0x4fd1b5, -13.5, 10, -3, [0.3, 0, 0.5]);
+makeCapsule(0xc9a7f0, 13.5, 9, -4, [0.2, 0, -0.6]);
+makeCapsule(0xffb598, -14, 2, -5, [0, 0, 1.1]);
+makeCapsule(0x8ec5ff, 14.5, 1, -3, [0, 0, -0.9]);
+makeRing(0xffffff, -12.5, 5, -4);
+makeRing(0xfff3b0, 12, 13, -6);
+makeRing(0xffffff, 14, 5, -5);
+makeRing(0xfff3b0, -11, -1, -5);
+
+// ---------- Clicking a bottle ----------
 const panel = document.getElementById("panel");
 
 function showPanel(med) {
@@ -259,7 +358,6 @@ function showPanel(med) {
 
 document.getElementById("close").onclick = () => panel.classList.add("hidden");
 
-// ---------- Clicking a bottle ----------
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pressAt = null;
@@ -269,7 +367,7 @@ renderer.domElement.addEventListener("pointerdown", (e) => {
 });
 
 renderer.domElement.addEventListener("pointerup", (e) => {
-  // If the pointer moved, the user was rotating the view, not clicking a bottle
+  // A moved pointer means the user was rotating the view, not clicking
   if (!pressAt || Math.hypot(e.clientX - pressAt.x, e.clientY - pressAt.y) > 5) return;
 
   const rect = renderer.domElement.getBoundingClientRect();
@@ -277,10 +375,9 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
   raycaster.setFromCamera(pointer, camera);
 
-  const hit = raycaster.intersectObjects(bottles, true)[0];
+  const hit = raycaster.intersectObjects(bottleList(), true)[0];
   if (!hit) return;
 
-  // Walk up from the part that was hit to the bottle group
   let obj = hit.object;
   while (obj && !obj.userData.medicine) obj = obj.parent;
   if (obj) showPanel(obj.userData);
@@ -288,11 +385,12 @@ renderer.domElement.addEventListener("pointerup", (e) => {
 
 // ---------- Scanning a label ----------
 const fileInput = document.getElementById("file");
+const FULL_MESSAGE = "The cabinet is full. Clear it to make room.";
 
 function showStatus(text, isError = false) {
   const el = document.getElementById("status");
   el.textContent = text;
-  el.className = isError ? "error" : "ok";
+  el.className = isError ? "error" : "";
 }
 
 function setLoading(on) {
@@ -300,7 +398,7 @@ function setLoading(on) {
   document.getElementById("scan").disabled = on;
 }
 
-// Shrinks the photo before upload, so it's fast and stays under the size limit
+// Shrinks the photo before upload so it stays fast and under the size limit
 function shrinkImage(file) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -318,7 +416,10 @@ function shrinkImage(file) {
   });
 }
 
-document.getElementById("scan").onclick = () => fileInput.click();
+document.getElementById("scan").onclick = () => {
+  if (nextFreeSlot() === -1) return showStatus(FULL_MESSAGE, true);
+  fileInput.click();
+};
 
 fileInput.addEventListener("change", async () => {
   const file = fileInput.files[0];
@@ -344,8 +445,10 @@ fileInput.addEventListener("change", async () => {
 
     if (data.status === "Unreadable") {
       showStatus("The label is too blurry to save. Retake the photo.", true);
+    } else if (!addMedicine(data)) {
+      showStatus(FULL_MESSAGE, true);
     } else {
-      addMedicine(data);
+      updateCount();
       showPanel(data);
       showStatus(
         data.status === "Expired"
@@ -361,23 +464,43 @@ fileInput.addEventListener("change", async () => {
   }
 });
 
-// ---------- Clear button ----------
 document.getElementById("clear").onclick = () => {
-  localStorage.setItem(STORAGE_KEY, "[]"); // "[]" keeps it empty after a refresh
-  clearBottles();
+  localStorage.setItem(STORAGE_KEY, "[]"); // keeps the cabinet empty after a refresh
+  clearAll();
+  updateCount();
   showStatus("Cabinet cleared.");
 };
 
+// ---------- Door ----------
+document.getElementById("open-door").onclick = () => {
+  document.getElementById("door").classList.add("open");
+};
+
+// When the door has finished swinging open, remove it so the cabinets are clickable
+document.getElementById("door").addEventListener("transitionend", (e) => {
+  if (e.target.classList.contains("leaf")) e.currentTarget.remove();
+});
+
 // ---------- Animation loop ----------
+const clock = new THREE.Clock();
+
 function animate() {
   requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
 
-  // Ease new bottles down onto the shelf
-  bottles.forEach((b) => {
-    if (!b.userData.dropping) return;
-    b.position.y += (SHELF_TOP - b.position.y) * 0.08;
-    if (Math.abs(b.position.y - SHELF_TOP) < 0.01) {
-      b.position.y = SHELF_TOP;
+  // Background shapes turn slowly and float up and down
+  decorations.forEach((d) => {
+    d.obj.rotation.x += d.spin[0];
+    d.obj.rotation.y += d.spin[1];
+    d.obj.position.y = d.baseY + Math.sin(t * 0.6 + d.phase) * 0.6;
+  });
+
+  // New bottles drop into their box
+  slots.forEach((b) => {
+    if (!b || !b.userData.dropping) return;
+    b.position.y += (b.userData.targetY - b.position.y) * 0.07;
+    if (Math.abs(b.position.y - b.userData.targetY) < 0.01) {
+      b.position.y = b.userData.targetY;
       b.userData.dropping = false;
     }
   });
@@ -386,11 +509,8 @@ function animate() {
   renderer.render(scene, camera);
 }
 
-window.addEventListener("resize", () => {
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-
+// ---------- Start ----------
+buildCabinets();
 loadCabinet();
+resize();
 animate();
