@@ -65,10 +65,9 @@ function slotX(i) {
 
 // ---------- Scene ----------
 const holder = document.getElementById("scene");
-holder.style.left = innerWidth > 800 ? SIDE_PANEL + "px" : "0px";
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xeaf6f2); // background colour (change here)
+scene.background = new THREE.Color(0xd4f5ec); // background colour (change here)
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
 camera.position.set(0, 4.4, 27);
