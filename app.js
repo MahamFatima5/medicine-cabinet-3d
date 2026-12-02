@@ -18,7 +18,6 @@ const CAB_W = COLS * PITCH_X - 0.25;      // cabinet width
 const CAB_H = 4 * PITCH_Y + SHELF_T;      // cabinet height
 const CAB_X = [-6.4, 6.4];                // left and right cabinet centres
 const BOTTLE_SCALE = 0.55;
-const SIDE_PANEL = 220;                   // space reserved for the controls on the left
 
 const STATUS_TEXT = { Safe: "Safe", "Expiring soon": "Soon", Expired: "Expired", Unreadable: "Unclear", Unknown: "Unknown" };
 const STATUS_COLOR = { Safe: "#2e7d32", "Expiring soon": "#e65100", Expired: "#d32f2f", Unreadable: "#757575", Unknown: "#757575" };
@@ -52,7 +51,7 @@ const DEMO = [
 const slots = new Array(TOTAL).fill(null);   // bottle group in each box, or null
 const plates = new Array(TOTAL).fill(null);  // name plate mesh in each box
 
-// Position helpers: box i sits in cabinet floor(i / 20), row floor((i % 20) / 5), column i % 5
+// Box i sits in cabinet floor(i / 20), row floor((i % 20) / 5), column i % 5
 function slotBottomY(i) {
   const row = Math.floor((i % PER_CABINET) / COLS);
   return (ROWS - 1 - row) * PITCH_Y + SHELF_T; // row 0 is the top shelf
@@ -93,7 +92,7 @@ controls.minDistance = 14;
 controls.maxDistance = 40;
 controls.minPolarAngle = Math.PI * 0.35;
 controls.maxPolarAngle = Math.PI * 0.62;
-controls.minAzimuthAngle = -0.6;   // limits the rotation so the cabinets stay in view
+controls.minAzimuthAngle = -0.6;   // limits rotation so the cabinets stay in view
 controls.maxAzimuthAngle = 0.6;
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0xb2dfdb, 1.1));
@@ -155,10 +154,10 @@ function plateSet(i, text, muted) {
 // ---------- Cabinets ----------
 function buildCabinets() {
   CAB_X.forEach((cx) => {
-    addBox(scene, CAB_W + 0.6, CAB_H + 0.3, 0.2, cx, CAB_H / 2, -1.0, whiteMat);              // back
-    addBox(scene, 0.3, CAB_H + 0.3, SLOT_D + 0.6, cx - CAB_W / 2 - 0.15, CAB_H / 2, 0, whiteMat); // left side
-    addBox(scene, 0.3, CAB_H + 0.3, SLOT_D + 0.6, cx + CAB_W / 2 + 0.15, CAB_H / 2, 0, whiteMat); // right side
-    addBox(scene, CAB_W + 0.6, 0.3, SLOT_D + 0.6, cx, CAB_H + 0.15, 0, whiteMat);            // top
+    addBox(scene, CAB_W + 0.6, CAB_H + 0.3, 0.2, cx, CAB_H / 2, -1.0, whiteMat);                    // back
+    addBox(scene, 0.3, CAB_H + 0.3, SLOT_D + 0.6, cx - CAB_W / 2 - 0.15, CAB_H / 2, 0, whiteMat);   // left side
+    addBox(scene, 0.3, CAB_H + 0.3, SLOT_D + 0.6, cx + CAB_W / 2 + 0.15, CAB_H / 2, 0, whiteMat);   // right side
+    addBox(scene, CAB_W + 0.6, 0.3, SLOT_D + 0.6, cx, CAB_H + 0.15, 0, whiteMat);                  // top
     for (let k = 0; k <= ROWS; k++) {
       addBox(scene, CAB_W + 0.3, SHELF_T, SLOT_D + 0.2, cx, k * PITCH_Y + SHELF_T / 2, 0, tealMat); // shelves
     }
@@ -343,7 +342,7 @@ makeRing(0xfff3b0, 12, 13, -6);
 makeRing(0xffffff, 14, 5, -5);
 makeRing(0xfff3b0, -11, -1, -5);
 
-// ---------- Clicking a bottle ----------
+// ---------- Details panel ----------
 const panel = document.getElementById("panel");
 
 function showPanel(med) {
@@ -357,6 +356,7 @@ function showPanel(med) {
 
 document.getElementById("close").onclick = () => panel.classList.add("hidden");
 
+// ---------- Clicking a bottle ----------
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
 let pressAt = null;
@@ -439,6 +439,8 @@ fileInput.addEventListener("change", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image, lang: document.getElementById("lang").value }),
     });
+
+    // Read as text first, so an empty or non-JSON reply shows a clear message
     const text = await res.text();
     let data = {};
     try {
@@ -481,7 +483,7 @@ document.getElementById("open-door").onclick = () => {
   document.getElementById("door").classList.add("open");
 };
 
-// When the door has finished swinging open, remove it so the cabinets are clickable
+// Once the door has swung open, remove it so the cabinets are clickable
 document.getElementById("door").addEventListener("transitionend", (e) => {
   if (e.target.classList.contains("leaf")) e.currentTarget.remove();
 });
