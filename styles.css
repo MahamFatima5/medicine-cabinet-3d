@@ -4,28 +4,29 @@ body {
   overflow: hidden;
   font-family: Arial, sans-serif;
   color: #0b3d33;
-  background: #eaf6f2;
+  background: #d4f5ec;
 }
 
-/* ----- Door screen ----- */
+/* ----- Door screen (cyan-green, covers the whole screen) ----- */
 #door {
   position: fixed;
   inset: 0;
   z-index: 20;
   perspective: 1600px;
-  background: #eaf6f2;
+  background: #d4f5ec;
 }
 #door .leaf {
   position: absolute;
   inset: 0;
   box-sizing: border-box;
-  background: #ffffff;
-  border: 18px solid #14a085;
+  background: #2ec4a6;
+  border: 14px solid #1aa58a;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 12px;
+  color: #ffffff;
   transform-origin: left center;   /* the door hinges on the left edge */
   transition: transform 1.2s ease;
 }
@@ -35,23 +36,24 @@ body {
   right: 12%;
   top: 50%;
   width: 14px;
-  height: 110px;
-  margin-top: -55px;
+  height: 120px;
+  margin-top: -60px;
   border-radius: 8px;
-  background: #0a7f68;
+  background: #ffffff;
 }
-#door h1 { margin: 0; font-size: 36px; }
-#door p { margin: 0; opacity: 0.8; }
+#door h1 { margin: 0; font-size: 38px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.15); }
+#door p { margin: 0; font-size: 18px; opacity: 0.95; }
 #door button {
   margin-top: 16px;
   font-size: 20px;
-  padding: 14px 30px;
+  padding: 14px 32px;
   border: none;
   border-radius: 12px;
-  background: #14a085;
-  color: #ffffff;
+  background: #ffffff;
+  color: #0a7f68;
   font-weight: bold;
   cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 /* ----- Heading ----- */
@@ -67,39 +69,39 @@ header {
 header h2 { margin: 0; font-size: 22px; }
 header p { margin: 2px 0 0; font-size: 13px; opacity: 0.75; }
 
-/* ----- 3D scene (left edge is set by app.js) ----- */
+/* ----- 3D scene (full width) ----- */
 #scene {
   position: fixed;
   top: 0;
   bottom: 0;
+  left: 0;
   right: 0;
-  left: 220px;
   z-index: 0;
 }
 #scene canvas { display: block; }
 
-/* ----- Side controls ----- */
+/* ----- Controls: bottom left, in one row ----- */
 #controls {
   position: fixed;
   left: 16px;
-  top: 50%;
-  transform: translateY(-50%);
+  bottom: 16px;
   z-index: 6;
-  width: 188px;
-  box-sizing: border-box;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
-  padding: 14px;
-  background: rgba(255, 255, 255, 0.94);
+  max-width: 70vw;
+  padding: 12px;
+  box-sizing: border-box;
+  background: rgba(255, 255, 255, 0.95);
   border-radius: 14px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.1);
 }
 #controls select,
 #controls button {
   font-size: 15px;
-  padding: 10px;
-  border: 1px solid #b2dfdb;
+  padding: 10px 14px;
+  border: 1px solid #1aa58a;
   border-radius: 10px;
   background: #ffffff;
   color: #0b3d33;
@@ -113,23 +115,14 @@ header p { margin: 2px 0 0; font-size: 13px; opacity: 0.75; }
 }
 #controls button#clear { background: #ffffff; color: #0a7f68; }
 #controls button:disabled { opacity: 0.5; cursor: wait; }
-#count, #status { margin: 0; font-size: 13px; color: #00796b; }
-#status.error { color: #c62828; }
-
-/* Phones: move the controls to a bottom bar */
-@media (max-width: 800px) {
-  #controls {
-    top: auto;
-    bottom: 12px;
-    left: 12px;
-    right: 12px;
-    width: auto;
-    transform: none;
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-  #controls select, #controls button { flex: 1; }
+#count, #status {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 13px;
+  color: #00796b;
 }
+#count { order: -1; }
+#status.error { color: #c62828; }
 
 /* ----- Loading ----- */
 #loading {
@@ -164,8 +157,8 @@ header p { margin: 2px 0 0; font-size: 13px; opacity: 0.75; }
   padding: 24px;
   overflow-y: auto;
   background: #ffffff;
-  border-left: 2px solid #b2dfdb;
-  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08);
+  border-left: 2px solid #1aa58a;
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.1);
 }
 #close { float: right; border: none; background: none; font-size: 20px; cursor: pointer; color: #0b3d33; }
 .printed { white-space: pre-wrap; background: #e0f2f1; padding: 10px; border-radius: 8px; font-size: 13px; }
@@ -175,4 +168,5 @@ header p { margin: 2px 0 0; font-size: 13px; opacity: 0.75; }
 
 @media (max-width: 600px) {
   #panel { width: 100%; }
+  #controls { max-width: 92vw; }
 }
