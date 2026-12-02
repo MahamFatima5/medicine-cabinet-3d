@@ -3,87 +3,172 @@ body {
   height: 100vh;
   overflow: hidden;
   font-family: Arial, sans-serif;
-  color: #f5f0e8;
-  background: radial-gradient(ellipse at top, #4a3428 0%, #1b1410 70%);
+  color: #0b3d33;
+  background: #eaf6f2;
 }
 
-#scene { position: fixed; inset: 0; z-index: 0; }
-#scene canvas { display: block; }
-
-header {
-  position: fixed;
-  top: 0; left: 0; right: 0;
-  padding: 16px 24px;
-  z-index: 2;
-  pointer-events: none;
-}
-header h1 { margin: 0; font-size: 26px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
-header p { margin: 6px 0 0; font-size: 14px; opacity: 0.85; }
-
-#controls {
-  position: fixed;
-  bottom: 24px; left: 24px;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-  max-width: 90vw;
-}
-#controls select,
-#controls button {
-  font-size: 15px;
-  padding: 10px 16px;
-  border: none;
-  border-radius: 10px;
-}
-#controls button {
-  background: #c97b3f;
-  color: #fff;
-  font-weight: bold;
-  cursor: pointer;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-}
-#controls button#clear { background: #5d4037; }
-#controls button:disabled { opacity: 0.5; cursor: wait; }
-#status { width: 100%; margin: 0; font-size: 14px; }
-#status.error { color: #ffab91; }
-#status.ok { color: #c5e1a5; }
-
-#loading {
+/* ----- Door screen ----- */
+#door {
   position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 20;
+  perspective: 1600px;
+  background: #eaf6f2;
+}
+#door .leaf {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 18px solid #14a085;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.55);
+  gap: 12px;
+  transform-origin: left center;   /* the door hinges on the left edge */
+  transition: transform 1.2s ease;
+}
+#door.open .leaf { transform: rotateY(-100deg); }
+#door .handle {
+  position: absolute;
+  right: 12%;
+  top: 50%;
+  width: 14px;
+  height: 110px;
+  margin-top: -55px;
+  border-radius: 8px;
+  background: #0a7f68;
+}
+#door h1 { margin: 0; font-size: 36px; }
+#door p { margin: 0; opacity: 0.8; }
+#door button {
+  margin-top: 16px;
+  font-size: 20px;
+  padding: 14px 30px;
+  border: none;
+  border-radius: 12px;
+  background: #14a085;
+  color: #ffffff;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+/* ----- Heading ----- */
+header {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  z-index: 5;
+  pointer-events: none;
+}
+header h2 { margin: 0; font-size: 22px; }
+header p { margin: 2px 0 0; font-size: 13px; opacity: 0.75; }
+
+/* ----- 3D scene (left edge is set by app.js) ----- */
+#scene {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  left: 220px;
+  z-index: 0;
+}
+#scene canvas { display: block; }
+
+/* ----- Side controls ----- */
+#controls {
+  position: fixed;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 6;
+  width: 188px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 14px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+#controls select,
+#controls button {
+  font-size: 15px;
+  padding: 10px;
+  border: 1px solid #b2dfdb;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #0b3d33;
+}
+#controls button {
+  background: #0a7f68;
+  border-color: #0a7f68;
+  color: #ffffff;
+  font-weight: bold;
+  cursor: pointer;
+}
+#controls button#clear { background: #ffffff; color: #0a7f68; }
+#controls button:disabled { opacity: 0.5; cursor: wait; }
+#count, #status { margin: 0; font-size: 13px; color: #00796b; }
+#status.error { color: #c62828; }
+
+/* Phones: move the controls to a bottom bar */
+@media (max-width: 800px) {
+  #controls {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    transform: none;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  #controls select, #controls button { flex: 1; }
+}
+
+/* ----- Loading ----- */
+#loading {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.75);
 }
 .spinner {
-  width: 48px; height: 48px;
-  border: 5px solid #5d4037;
-  border-top-color: #ffb74d;
+  width: 48px;
+  height: 48px;
+  border: 5px solid #b2dfdb;
+  border-top-color: #0a7f68;
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* ----- Details panel ----- */
 #panel {
   position: fixed;
-  top: 0; right: 0;
-  z-index: 4;
+  top: 0;
+  right: 0;
+  z-index: 25;
   width: 340px;
   height: 100%;
   box-sizing: border-box;
   padding: 24px;
   overflow-y: auto;
-  background: #f7f3e8;
-  color: #3e2723;
-  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.4);
+  background: #ffffff;
+  border-left: 2px solid #b2dfdb;
+  box-shadow: -4px 0 16px rgba(0, 0, 0, 0.08);
 }
-#close { float: right; border: none; background: none; font-size: 20px; cursor: pointer; }
-.printed { white-space: pre-wrap; background: #efe8d8; padding: 10px; border-radius: 8px; font-size: 13px; }
+#close { float: right; border: none; background: none; font-size: 20px; cursor: pointer; color: #0b3d33; }
+.printed { white-space: pre-wrap; background: #e0f2f1; padding: 10px; border-radius: 8px; font-size: 13px; }
 .note { font-size: 12px; font-style: italic; opacity: 0.8; }
 
 .hidden { display: none !important; }
