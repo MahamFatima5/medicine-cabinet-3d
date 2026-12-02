@@ -10,9 +10,19 @@
   </script>
 </head>
 <body>
+  <!-- The door screen. It covers everything until the button is pressed. -->
+  <div id="door">
+    <div class="leaf">
+      <div class="handle"></div>
+      <h1>💊 Medicine Label Helper</h1>
+      <p>Your medicine cabinet is closed.</p>
+      <button id="open-door">Open the cabinet</button>
+    </div>
+  </div>
+
   <header>
-    <h1>💊 Medicine Label Helper</h1>
-    <p>Scan a medicine label to add it to your cabinet. Drag to rotate, scroll to zoom, click a bottle for details.</p>
+    <h2>Medicine Label Helper</h2>
+    <p>Drag to rotate · click a bottle for details</p>
   </header>
 
   <section id="controls">
@@ -23,6 +33,7 @@
     <button id="scan">📷 Scan a label</button>
     <button id="clear">Clear cabinet</button>
     <input id="file" type="file" accept="image/jpeg,image/png" hidden>
+    <p id="count"></p>
     <p id="status"></p>
   </section>
 
