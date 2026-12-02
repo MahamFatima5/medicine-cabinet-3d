@@ -439,8 +439,14 @@ fileInput.addEventListener("change", async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ image, lang: document.getElementById("lang").value }),
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+    const text = await res.text();
+    let data = {};
+    try {
+      data = JSON.parse(text);
+    } catch {
+      data = { error: `Server replied with status ${res.status} and no readable result.` };
+    }
+    if (!res.ok) throw new Error(data.error || `Server error ${res.status}`);
 
     if (data.status === "Unreadable") {
       showStatus("The label is too blurry to save. Retake the photo.", true);
