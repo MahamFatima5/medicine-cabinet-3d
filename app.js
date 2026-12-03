@@ -5,24 +5,21 @@ import { OrbitControls } from "https://cdn.jsdelivr.net/npm/three@0.128.0/exampl
 const STORAGE_KEY = "medicineCabinet3D";
 const ROWS = 4;
 const COLS = 5;
-const PER_CABINET = ROWS * COLS;          // 20 boxes per cabinet
-const TOTAL = PER_CABINET * 2;            // 40 boxes in both cabinets
+const PER_CABINET = ROWS * COLS;   // 20 boxes per cabinet
+const TOTAL = PER_CABINET * 2;     // 40 boxes in both cabinets
 
-const SLOT_W = 1.9;                       // width of one box
-const SLOT_H = 1.8;                       // height of one box
-const SLOT_D = 1.5;                       // depth of one box
-const PITCH_X = 2.15;                     // distance between box centres
-const PITCH_Y = 2.1;                      // distance between shelves
-const SHELF_T = 0.2;                      // shelf thickness
-const CAB_W = COLS * PITCH_X - 0.25;      // cabinet width
-const CAB_H = 4 * PITCH_Y + SHELF_T;      // cabinet height
-const CAB_X = [-6.4, 6.4];                // left and right cabinet centres
+const PITCH_X = 2.1;               // distance between box centres
+const PITCH_Y = 2.2;               // distance between shelves
+const INNER_W = COLS * PITCH_X;    // width inside one cabinet
+const DEPTH = 2.4;                 // cabinet depth
+const CAB_X = [-6.2, 6.2];         // left and right cabinet centres
+const PLATE_W = PITCH_X - 0.2;     // width of each name plate
 const BOTTLE_SCALE = 0.55;
 
 const STATUS_TEXT = { Safe: "Safe", "Expiring soon": "Soon", Expired: "Expired", Unreadable: "Unclear", Unknown: "Unknown" };
 const STATUS_COLOR = { Safe: "#2e7d32", "Expiring soon": "#e65100", Expired: "#d32f2f", Unreadable: "#757575", Unknown: "#757575" };
 
-// Fill order: left cabinet first. Shelf 1 (top) fills from the right, shelf 2 from the left, and so on.
+// Fill order: left cabinet first, shelf 1 from the right, shelf 2 from the left, and so on.
 const FILL_ORDER = [];
 for (let cab = 0; cab < 2; cab++) {
   for (let row = 0; row < ROWS; row++) {
@@ -49,29 +46,31 @@ const DEMO = [
 
 // ---------- State ----------
 const slots = new Array(TOTAL).fill(null);   // bottle group in each box, or null
-const plates = new Array(TOTAL).fill(null);  // name plate mesh in each box
+const plates = new Array(TOTAL).fill(null);  // name plate in each box
 
-// Box i sits in cabinet floor(i / 20), row floor((i % 20) / 5), column i % 5
-function slotBottomY(i) {
-  const row = Math.floor((i % PER_CABINET) / COLS);
-  return (ROWS - 1 - row) * PITCH_Y + SHELF_T; // row 0 is the top shelf
-}
+// ---------- Layout helpers ----------
+// Shelf k = 0 is the bottom board. Shelf k = ROWS is the top board.
+function shelfY(k) { return 0.1 + k * PITCH_Y; }
+// Row 0 is the top row of a cabinet
+function rowOf(i) { return Math.floor((i % PER_CABINET) / COLS); }
+function shelfIndex(i) { return ROWS - 1 - rowOf(i); }
+function slotBottomY(i) { return shelfY(shelfIndex(i)) + 0.1; }
 function slotX(i) {
   const cab = Math.floor(i / PER_CABINET);
   const col = i % COLS;
-  return CAB_X[cab] - CAB_W / 2 + 0.95 + col * PITCH_X;
+  return CAB_X[cab] - INNER_W / 2 + (col + 0.5) * PITCH_X;
 }
 
 // ---------- Scene ----------
 const holder = document.getElementById("scene");
-
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0xd4f5ec); // background colour (change here)
 
 const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
-camera.position.set(0, 4.4, 27);
+camera.position.set(0, 5.2, 28);
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+// alpha: true lets the CSS grid background show through the canvas
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setClearColor(0x000000, 0);
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 holder.appendChild(renderer.domElement);
 
@@ -87,38 +86,60 @@ window.addEventListener("resize", resize);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.enablePan = false;
-controls.target.set(0, 4.4, 0);
+controls.target.set(0, 4.6, 0);
 controls.minDistance = 14;
-controls.maxDistance = 40;
-controls.minPolarAngle = Math.PI * 0.35;
-controls.maxPolarAngle = Math.PI * 0.62;
-controls.minAzimuthAngle = -0.6;   // limits rotation so the cabinets stay in view
-controls.maxAzimuthAngle = 0.6;
+controls.maxDistance = 42;
+controls.minPolarAngle = Math.PI * 0.3;
+controls.maxPolarAngle = Math.PI * 0.6;
+// No azimuth limits: the cabinet can be rotated a full 360 degrees
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0xb2dfdb, 1.1));
-const sun = new THREE.DirectionalLight(0xffffff, 0.7);
-sun.position.set(5, 14, 12);
-scene.add(sun);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xd9f5ec, 1.1));
+const key = new THREE.DirectionalLight(0xfff4e6, 0.9);
+key.position.set(6, 14, 12);
+scene.add(key);
+const warm = new THREE.PointLight(0xffd9a0, 0.6, 40);
+warm.position.set(0, 6, 8);
+scene.add(warm);
 
 // ---------- Materials ----------
-const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
-const tealMat = new THREE.MeshStandardMaterial({ color: 0x14a085, roughness: 0.35 });
-const slotMat = new THREE.MeshStandardMaterial({ color: 0xe9f0ee, roughness: 0.6 });
+function woodTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 512;
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#c08a5c";
+  g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 46; i++) {
+    const y = Math.random() * 512;
+    g.strokeStyle = `rgba(90, 50, 20, ${0.06 + Math.random() * 0.12})`;
+    g.lineWidth = 1 + Math.random() * 3;
+    g.beginPath();
+    g.moveTo(0, y);
+    g.bezierCurveTo(128, y + Math.random() * 20 - 10, 384, y + Math.random() * 20 - 10, 512, y);
+    g.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
+}
 
-function addBox(parent, w, h, d, x, y, z, mat) {
+const woodMat = new THREE.MeshStandardMaterial({ map: woodTexture(), roughness: 0.7 });
+const insideMat = new THREE.MeshStandardMaterial({ color: 0xf6ece0, roughness: 0.95 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0xbfe9df, transparent: true, opacity: 0.32, roughness: 0.08 });
+
+function addBox(w, h, d, x, y, z, mat) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   mesh.position.set(x, y, z);
-  parent.add(mesh);
+  scene.add(mesh);
   return mesh;
 }
 
-// ---------- Name plates (text on the box) ----------
-// Splits a long name into two lines, keeping the first line short
+// ---------- Name plates ----------
 function splitLines(text) {
   const words = String(text).split(" ");
   let first = words[0];
   let i = 1;
-  while (i < words.length && (first + " " + words[i]).length <= 16) {
+  while (i < words.length && (first + " " + words[i]).length <= 14) {
     first += " " + words[i];
     i++;
   }
@@ -128,17 +149,20 @@ function splitLines(text) {
 function nameTexture(text, muted) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
-  canvas.height = 110;
+  canvas.height = 128;
   const g = canvas.getContext("2d");
   g.fillStyle = "#ffffff";
-  g.fillRect(0, 0, 512, 110);
+  g.fillRect(0, 0, 512, 128);
+  g.strokeStyle = "#cfd8dc";
+  g.lineWidth = 6;
+  g.strokeRect(3, 3, 506, 122);
   g.fillStyle = muted ? "#90a4ae" : "#1b3b36";
   g.font = "bold 40px Arial";
   g.textAlign = "center";
   g.textBaseline = "middle";
   const lines = splitLines(text);
   lines.forEach((line, n) => {
-    g.fillText(line, 256, 55 + (n - (lines.length - 1) / 2) * 46);
+    g.fillText(line, 256, 64 + (n - (lines.length - 1) / 2) * 42);
   });
   return new THREE.CanvasTexture(canvas);
 }
@@ -154,32 +178,30 @@ function plateSet(i, text, muted) {
 // ---------- Cabinets ----------
 function buildCabinets() {
   CAB_X.forEach((cx) => {
-    addBox(scene, CAB_W + 0.6, CAB_H + 0.3, 0.2, cx, CAB_H / 2, -1.0, whiteMat);                    // back
-    addBox(scene, 0.3, CAB_H + 0.3, SLOT_D + 0.6, cx - CAB_W / 2 - 0.15, CAB_H / 2, 0, whiteMat);   // left side
-    addBox(scene, 0.3, CAB_H + 0.3, SLOT_D + 0.6, cx + CAB_W / 2 + 0.15, CAB_H / 2, 0, whiteMat);   // right side
-    addBox(scene, CAB_W + 0.6, 0.3, SLOT_D + 0.6, cx, CAB_H + 0.15, 0, whiteMat);                  // top
-    for (let k = 0; k <= ROWS; k++) {
-      addBox(scene, CAB_W + 0.3, SHELF_T, SLOT_D + 0.2, cx, k * PITCH_Y + SHELF_T / 2, 0, tealMat); // shelves
+    const cabW = INNER_W + 0.5;
+    addBox(cabW, 9, 0.2, cx, 4.5, -DEPTH / 2 + 0.1, insideMat);                      // back panel
+    addBox(0.25, 9, DEPTH, cx - INNER_W / 2 - 0.125, 4.5, 0, woodMat);              // left wall
+    addBox(0.25, 9, DEPTH, cx + INNER_W / 2 + 0.125, 4.5, 0, woodMat);              // right wall
+    addBox(cabW, 0.2, DEPTH, cx, shelfY(0), 0, woodMat);                             // bottom board
+    addBox(cabW, 0.2, DEPTH, cx, shelfY(ROWS), 0, woodMat);                          // top board
+
+    for (let k = 1; k < ROWS; k++) {                                                 // glass shelves
+      addBox(INNER_W, 0.2, DEPTH - 0.2, cx, shelfY(k), 0, glassMat);
+    }
+    for (let k = 0; k < ROWS; k++) {                                                 // glass dividers
+      for (let c = 1; c < COLS; c++) {
+        addBox(0.12, 2.0, DEPTH - 0.6, cx - INNER_W / 2 + c * PITCH_X, shelfY(k) + 1.1, 0, glassMat);
+      }
     }
   });
 
+  // One name plate per box, placed at the top of each box
   for (let i = 0; i < TOTAL; i++) {
-    const x = slotX(i);
-    const bottom = slotBottomY(i);
-
-    // Back wall and side walls of the box
-    const back = new THREE.Mesh(new THREE.PlaneGeometry(SLOT_W, SLOT_H), slotMat);
-    back.position.set(x, bottom + SLOT_H / 2, -0.75);
-    scene.add(back);
-    addBox(scene, 0.06, SLOT_H, SLOT_D, x - SLOT_W / 2, bottom + SLOT_H / 2, 0, slotMat);
-    addBox(scene, 0.06, SLOT_H, SLOT_D, x + SLOT_W / 2, bottom + SLOT_H / 2, 0, slotMat);
-
-    // Name plate on the front of the box
     const plate = new THREE.Mesh(
-      new THREE.PlaneGeometry(SLOT_W - 0.2, 0.42),
+      new THREE.PlaneGeometry(PLATE_W, 0.5),
       new THREE.MeshBasicMaterial({ map: nameTexture("Empty", true) })
     );
-    plate.position.set(x, bottom + SLOT_H - 0.25, 0.76);
+    plate.position.set(slotX(i), slotBottomY(i) + 1.7, 1.05);
     scene.add(plate);
     plates[i] = plate;
   }
@@ -198,12 +220,11 @@ const bottleGeo = new THREE.LatheGeometry(
   ],
   48
 );
-const glassMat = new THREE.MeshStandardMaterial({ color: 0xb5651d, roughness: 0.15, transparent: true, opacity: 0.92 });
+const amberMat = new THREE.MeshStandardMaterial({ color: 0xb5651d, roughness: 0.15, transparent: true, opacity: 0.92 });
 const capMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 });
 const capGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.35, 32);
 const labelGeo = new THREE.PlaneGeometry(0.9, 0.6);
 
-// White label with a coloured bar and the status word
 function statusTexture(status) {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
@@ -217,6 +238,7 @@ function statusTexture(status) {
   g.font = "bold 58px Arial";
   g.textAlign = "center";
   g.textBaseline = "middle";
+  g.fillStyle = color;
   g.fillText(STATUS_TEXT[status] || "Unknown", 128, 112);
   return new THREE.CanvasTexture(canvas);
 }
@@ -225,7 +247,7 @@ function makeBottle(med, i, animateIn) {
   const bottom = slotBottomY(i);
   const group = new THREE.Group();
 
-  const body = new THREE.Mesh(bottleGeo, glassMat);
+  const body = new THREE.Mesh(bottleGeo, amberMat);
   const cap = new THREE.Mesh(capGeo, capMat);
   cap.position.y = 1.92;
 
@@ -265,7 +287,7 @@ function nextFreeSlot() {
 }
 
 function updateCount() {
-  document.getElementById("count").textContent = `${bottleList().length} of ${TOTAL} places used`;
+  document.getElementById("count").textContent = `${bottleList().length} / ${TOTAL}`;
 }
 
 function saveCabinet() {
@@ -297,7 +319,7 @@ function addMedicine(med) {
   return true;
 }
 
-// ---------- Floating background (capsules and rings) ----------
+// ---------- Floating decorations (pastel capsules and rings) ----------
 const decorations = [];
 
 function makeCapsule(topColor, x, y, z, rot) {
@@ -333,14 +355,17 @@ function makeRing(color, x, y, z) {
   decorations.push({ obj: ring, baseY: y, phase: x * 0.7, spin: [0.004, 0.006] });
 }
 
-makeCapsule(0x4fd1b5, -13.5, 10, -3, [0.3, 0, 0.5]);
-makeCapsule(0xc9a7f0, 13.5, 9, -4, [0.2, 0, -0.6]);
-makeCapsule(0xffb598, -14, 2, -5, [0, 0, 1.1]);
-makeCapsule(0x8ec5ff, 14.5, 1, -3, [0, 0, -0.9]);
-makeRing(0xffffff, -12.5, 5, -4);
-makeRing(0xfff3b0, 12, 13, -6);
-makeRing(0xffffff, 14, 5, -5);
-makeRing(0xfff3b0, -11, -1, -5);
+makeCapsule(0x4fd1b5, -15.5, 9, -4, [0.3, 0, 0.5]);
+makeCapsule(0xc9a7f0, 15.5, 10, -5, [0.2, 0, -0.6]);
+makeCapsule(0xffb598, -16, 2.5, -6, [0, 0, 1.1]);
+makeCapsule(0x8ec5ff, 16, 1.5, -3, [0, 0, -0.9]);
+makeCapsule(0x4fd1b5, -14.5, 14, -8, [0.5, 0, 0.2]);
+makeCapsule(0xffb598, 15, 15, -9, [0.1, 0.3, 0.8]);
+makeRing(0xffffff, -13, 12, -6);
+makeRing(0xfff3b0, 13.5, 6, -6);
+makeRing(0xffffff, -14, 5, -4);
+makeRing(0xfff3b0, 14, 13, -7);
+makeRing(0xffffff, 0, 17, -10);
 
 // ---------- Details panel ----------
 const panel = document.getElementById("panel");
@@ -475,18 +500,16 @@ document.getElementById("clear").onclick = () => {
   localStorage.setItem(STORAGE_KEY, "[]"); // keeps the cabinet empty after a refresh
   clearAll();
   updateCount();
-  showStatus("Cabinet cleared.");
+  showStatus("Cabinet cleared. Ready to add medication.");
 };
 
-// ---------- Door ----------
+// ---------- Welcome screen ----------
 document.getElementById("open-door").onclick = () => {
-  document.getElementById("door").classList.add("open");
+  const welcome = document.getElementById("welcome");
+  welcome.classList.add("open");          // the cabinet doors swing open
+  setTimeout(() => welcome.classList.add("gone"), 1000);
+  setTimeout(() => welcome.remove(), 1700);
 };
-
-// Once the door has swung open, remove it so the cabinets are clickable
-document.getElementById("door").addEventListener("transitionend", (e) => {
-  if (e.target.classList.contains("leaf")) e.currentTarget.remove();
-});
 
 // ---------- Animation loop ----------
 const clock = new THREE.Clock();
@@ -495,7 +518,7 @@ function animate() {
   requestAnimationFrame(animate);
   const t = clock.getElapsedTime();
 
-  // Background shapes turn slowly and float up and down
+  // Decorations turn slowly and float up and down
   decorations.forEach((d) => {
     d.obj.rotation.x += d.spin[0];
     d.obj.rotation.y += d.spin[1];
