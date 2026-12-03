@@ -105,8 +105,8 @@ export async function onRequestPost(context) {
       explanation,
       printed,
     });
-    } catch (err) {
+      } catch (err) {
     console.error("Analysis failed:", err);
-    return json({ error: "Debug: " + (err && err.message ? err.message : String(err)) }, 502);
+    return json({ error: "The label could not be read. Try a clearer photo, or try again in a minute." }, 502);
   }
 }
