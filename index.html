@@ -10,34 +10,50 @@
   </script>
 </head>
 <body>
-  <!-- The door screen. It covers everything until the button is pressed. -->
-  <div id="door">
-    <div class="leaf">
-      <div class="handle"></div>
-      <h1>💊 Medicine Label Helper</h1>
-      <p>Your medicine cabinet is closed.</p>
-      <button id="open-door">Open the cabinet</button>
+
+  <!-- Welcome screen: two closed cabinets and the Open button -->
+  <div id="welcome">
+    <div class="welcome-card">
+      <div class="cab-pair">
+        <div class="cab">
+          <div class="door left"></div>
+          <div class="door right"></div>
+        </div>
+        <div class="cab">
+          <div class="door left"></div>
+          <div class="door right"></div>
+        </div>
+      </div>
+      <h1>Medicine Label Helper</h1>
+      <p>Your 3D medicine cabinet is closed. Open it to scan labels, organise prescriptions and check dosages.</p>
+      <button id="open-door">🔓 Open the Cabinet</button>
+      <small>Click to view and manage your 3D shelf</small>
     </div>
   </div>
 
-  <header>
-    <h2>Medicine Label Helper</h2>
-    <p>Drag to rotate · click a bottle for details</p>
+  <header class="topbar">
+    <div class="brand">💊 Medicine Label Helper <span class="badge">HACKATHON BUILD · v1.0</span></div>
+    <div class="stat"><span id="count">0 / 40</span> places used</div>
   </header>
 
+  <div id="scene"></div>
+
+  <div class="hint">↔ Drag to rotate cabinet 360°</div>
+
   <section id="controls">
-    <select id="lang" aria-label="Explanation language">
-      <option value="en">English</option>
-      <option value="ur">اردو</option>
-    </select>
-    <button id="scan">📷 Scan a label</button>
-    <button id="clear">Clear cabinet</button>
-    <input id="file" type="file" accept="image/jpeg,image/png" hidden>
-    <p id="count"></p>
+    <div class="row">
+      <select id="lang" aria-label="Explanation language">
+        <option value="en">English</option>
+        <option value="ur">اردو</option>
+      </select>
+      <button id="scan">📷 Scan a Label</button>
+      <button id="clear" class="ghost">🗑 Clear cabinet</button>
+    </div>
     <p id="status"></p>
+    <input id="file" type="file" accept="image/jpeg,image/png" hidden>
   </section>
 
-  <div id="scene"></div>
+  <div class="tip"><b>Tip:</b> Click any bottle to view dosage &amp; warnings</div>
 
   <div id="loading" class="hidden">
     <div class="spinner"></div>
